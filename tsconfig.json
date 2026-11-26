@@ -1,0 +1,13 @@
+{
+	"compilerOptions": {
+		"moduleResolution": "node",
+		"module": "esnext",
+		"rootDir": "src",
+		"allowJs": true,
+		"declaration": true,
+		"declarationDir": "types/",
+		"emitDeclarationOnly": true
+	},
+	"include": ["src/"],
+	"exclude": ["node_modules"]
+}

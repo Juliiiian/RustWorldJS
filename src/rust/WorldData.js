@@ -1,5 +1,4 @@
-import protobuf from 'protobufjs/light.js';
-import { createCanvas, createImageData } from 'canvas';
+import protobuf from 'protobufjs/index.js';
 
 import TerrainMap from './TerrainMap.js';
 import TextMap from './TextMap.js';
@@ -37,9 +36,7 @@ const TERRAIN_MAPS = {
 	},
 };
 
-const Message = protobuf.Message,
-	Type = protobuf.Type,
-	Field = protobuf.Field;
+const { Message, Type, Field } = protobuf;
 
 /**
  * @extends {Message<VectorData_C>}
@@ -342,6 +339,12 @@ export class WorldData {
 	 * @param {{output: 'fullImg' | 'chunkF32', chunkFix: number, chunkSize: number, worker: string | boolean}} [options] default is fullImg
 	 */
 	async createImage(config, terrainMaps, options) {
+		// loaded lazily so 'canvas' (Node-only in its real form) doesn't end up in browser bundles;
+		// the browser build of 'canvas' only exposes a default export (CJS exports object), while
+		// Node's real native module also gets named exports synthesized - .default covers both.
+		const canvasModule = await import('canvas');
+		const { createCanvas, createImageData } = canvasModule.default ?? canvasModule;
+
 		if (!config) config = currentMapConfig;
 		if (!options) options = { output: 'fullImg', chunkFix: 0, chunkSize: 512, worker: false }; //set default or maybe throw err?
 
@@ -489,6 +492,12 @@ export class WorldData {
 	 * @param {number} [chunkFix]
 	 */
 	async assembleImage(chunks, chunkSize, chunkFix) {
+		// loaded lazily so 'canvas' (Node-only in its real form) doesn't end up in browser bundles;
+		// the browser build of 'canvas' only exposes a default export (CJS exports object), while
+		// Node's real native module also gets named exports synthesized - .default covers both.
+		const canvasModule = await import('canvas');
+		const { createCanvas, createImageData } = canvasModule.default ?? canvasModule;
+
 		if (!chunkFix) chunkFix = 0;
 		const startTimer = new Date().getTime();
 

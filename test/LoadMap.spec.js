@@ -10,7 +10,7 @@ describe('Load Map', function () {
 	this.timeout(15000);
 
 	before(function (done) {
-		fs.readFile('./test/test.map', function (err, fileContents) {
+		fs.readFile('./test/custommap.map', function (err, fileContents) {
 			if (err) throw err;
 			loadedMap = readMap(fileContents);
 			done();

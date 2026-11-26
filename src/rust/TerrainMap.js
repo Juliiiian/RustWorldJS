@@ -57,8 +57,8 @@ export default class TerrainMap {
 		this.res = Math.sqrt(dst.length / channels);
 
 		for (let i = 0; i <= channels - 1; i++) {
-			let slice = dst.slice(i * sliceSize, (i + 1) * sliceSize);
-			let resizedSlice = this.resize(slice, this.res, this.res, worldSize, worldSize);
+			//resize reads directly out of dst at an offset - no need to slice() a copy first
+			let resizedSlice = this.resize(dst, this.res, this.res, worldSize, worldSize, i * sliceSize);
 			this.data.push(resizedSlice);
 		}
 
@@ -102,24 +102,63 @@ export default class TerrainMap {
 	}
 
 	/**
+	 * Bilinear resize of a w1xh1 region of `pixels` (starting at `srcOffset`) into a new
+	 * w2xh2 typed array, flipping vertically to match the source data's orientation.
+	 * Source row/column sample positions + fractions are precomputed once per axis instead
+	 * of being recomputed for every output pixel, which is what made this a main-thread
+	 * bottleneck when called once per splat channel (8 channels) at world resolution.
 	 * @param {*} pixels
 	 * @param {number} w1
 	 * @param {number} h1
 	 * @param {number} w2
 	 * @param {number} h2
+	 * @param {number} [srcOffset]
 	 * @returns {*}
 	 */
-	resize(pixels, w1, h1, w2, h2) {
-		//nearest neighbour
-		let temp = new pixels.constructor(Array(w2 * h2));
-		let x_ratio = w1 / w2;
-		let y_ratio = h1 / h2;
-		let px, py;
+	resize(pixels, w1, h1, w2, h2, srcOffset = 0) {
+		const temp = new pixels.constructor(w2 * h2);
+		const x_ratio = w1 / w2;
+		const y_ratio = h1 / h2;
+
+		const x0 = new Int32Array(w2);
+		const x1 = new Int32Array(w2);
+		const xFrac = new Float32Array(w2);
+		for (let j = 0; j < w2; j++) {
+			const sx = (j + 0.5) * x_ratio - 0.5;
+			const sx0 = Math.floor(sx);
+			x0[j] = Math.min(Math.max(sx0, 0), w1 - 1);
+			x1[j] = Math.min(sx0 + 1, w1 - 1);
+			xFrac[j] = Math.min(Math.max(sx - sx0, 0), 1);
+		}
+
+		const y0 = new Int32Array(h2);
+		const y1 = new Int32Array(h2);
+		const yFrac = new Float32Array(h2);
 		for (let i = 0; i < h2; i++) {
+			const flippedRow = h2 - i - 1; // flip vertically
+			const sy = (flippedRow + 0.5) * y_ratio - 0.5;
+			const sy0 = Math.floor(sy);
+			y0[i] = Math.min(Math.max(sy0, 0), h1 - 1);
+			y1[i] = Math.min(sy0 + 1, h1 - 1);
+			yFrac[i] = Math.min(Math.max(sy - sy0, 0), 1);
+		}
+
+		for (let i = 0; i < h2; i++) {
+			const row0 = srcOffset + y0[i] * w1;
+			const row1 = srcOffset + y1[i] * w1;
+			const fy = yFrac[i];
+			const outRow = i * w2;
 			for (let j = 0; j < w2; j++) {
-				px = Math.floor(j * x_ratio);
-				py = Math.floor((h2 - i - 1) * y_ratio); // flip vertically
-				temp[i * w2 + j] = pixels[py * w1 + px];
+				const fx = xFrac[j];
+				const cx0 = x0[j];
+				const cx1 = x1[j];
+				const v00 = pixels[row0 + cx0];
+				const v01 = pixels[row0 + cx1];
+				const v10 = pixels[row1 + cx0];
+				const v11 = pixels[row1 + cx1];
+				const top = v00 + (v01 - v00) * fx;
+				const bottom = v10 + (v11 - v10) * fx;
+				temp[outRow + j] = Math.round(top + (bottom - top) * fy);
 			}
 		}
 		return temp;

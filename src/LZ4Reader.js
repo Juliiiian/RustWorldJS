@@ -10,7 +10,7 @@ export default class LZ4Reader {
     _buffer;
     /** @type {number} */
     _bufferLength;
-    /** @type {number[]} */
+    /** @type {Uint8Array} */
     currentOutput;
     /** @type {number} */
     streamPosition;
@@ -32,12 +32,18 @@ export default class LZ4Reader {
         this._buffer = new Uint8Array(new ArrayBuffer(0));
         this._bufferLength = 0;
         this.streamPosition = 0;
-        this.currentOutput = new Array(0);
+        // Must be a fixed-size TypedArray, not a growing Array: lz4.decompressBlock's
+        // copyWithin fast path clamps its destination to the array's *current* length, which
+        // for a growing Array is always exactly the write position - making every long-match
+        // copy a silent no-op that leaves zero-filled gaps while dIndex bookkeeping proceeds
+        // as if it succeeded (observed as corrupted/truncated decompressed output).
+        this.currentOutput = new Uint8Array(BLOCK_SIZE);
         this.finalChunks = new Array(0);
         this.ended = false;
 
         while (!this.ended) {
-            this.AquireNextChunk();
+            const acquired = this.AquireNextChunk();
+            if (acquired === false) break;
             this.finalChunks.push(this.currentOutput.slice(0, this._bufferLength));
         }
 
@@ -65,7 +71,10 @@ export default class LZ4Reader {
         do {
             
             let varint = this.TryReadVarInt();
-            if (varint == undefined) return false;
+            if (varint == undefined) {
+                this.ended = true;
+                return false;
+            }
             /** @type {ChunkFlags} */
             let flags = varint;
             let isCompressed = (flags & ChunkFlags.Compressed) != 0;

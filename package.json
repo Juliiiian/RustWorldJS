@@ -11,16 +11,18 @@
 	"scripts": {
 		"test": "mocha test/LoadMap.spec.js test/WriteMap.spec.js test/Examples.spec.js",
 		"test-RandW": "mocha test/LoadMap.spec.js test/WriteMap.spec.js",
-		"test-Examples": "mocha test/Examples.spec.js"
+		"test-Examples": "mocha test/Examples.spec.js",
+		"build:types": "tsc"
 	},
+	"types": "./types",
 	"directories": {
 		"lib": "./src",
 		"test": "./test"
 	},
 	"dependencies": {
-		"protobufjs": "^7.1.1",
-		"web-worker": "git@github.com:Juliiiian/web-worker.git",
-		"canvas": "^2.11.2"
+		"canvas": "^2.11.2",
+		"protobufjs": "^7.2.6",
+		"web-worker": "git@github.com:Juliiiian/web-worker.git"
 	},
 	"devDependencies": {
 		"mocha": "^10.0.0"
